@@ -1,6 +1,5 @@
 const store = require('./proofStorage');
 const { proofsOf } = require('../utils/proofs');
-const { sortEmployeeBills, sortCompanyBills } = require('../utils/billOrder');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const fs = require('fs');
 
@@ -84,18 +83,12 @@ const C = {
 // ---------------------------------------------------------------
 // Pure helpers
 // ---------------------------------------------------------------
-// Uses the same IST calendar day as the Excel sheet, so both show the same date on any server timezone.
 const fmtDate = (value) => {
   if (!value) return '-';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
   return d
-    .toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      timeZone: 'Asia/Kolkata',
-    })
+    .toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
     .replace(/\//g, '-');
 };
 
@@ -124,7 +117,8 @@ const makeClean = (unicode) => (value) => {
     .replace(/[^\x20-\x7E]/g, '?');
 };
 
-// Company bill numbers may be negative; shown as C-<n>.
+// Employee bill numbers sort as numbers; company numbers may be negative.
+const employeeNo = (e) => Number(e.billNo) || 0;
 const companyNo = (e) => Math.abs(Number(e.billNo) || 0);
 
 const getMembers = (expense) => {
@@ -185,9 +179,8 @@ exports.buildProofDoc = async (project, expenses = [], names = {}, company = [])
   const clean = makeClean(unicode);
 
   // ---- Data --------------------------------------------------
-  // Sorted by BILL DATE (shared with the Excel export, so both follow the same order).
-  const employeeBills = sortEmployeeBills(expenses);
-  const companyBills = sortCompanyBills(company);
+  const employeeBills = [...expenses].sort((a, b) => employeeNo(a) - employeeNo(b));
+  const companyBills = [...company].sort((a, b) => companyNo(a) - companyNo(b));
 
   const employeeTotal = employeeBills.reduce((s, e) => s + safeAmount(e.amount), 0);
   const companyTotal = companyBills.reduce((s, e) => s + safeAmount(e.amount), 0);
@@ -403,7 +396,7 @@ exports.buildProofDoc = async (project, expenses = [], names = {}, company = [])
       employeeBills.length + companyBills.length === 0
         ? 'No bills were submitted for this project.'
         : 'Each following page shows one bill: its details at the top and all of its attached proofs below. ' +
-          'Employee bills come first, then company bills, each in bill-date order.';
+          'Employee bills come first, then company bills, both in bill-number order.';
 
     wrapText(note, font, 9, CONTENT_W).forEach((line, i) => {
       drawText(page, line, M, y - i * 12, { size: 9, color: C.muted });
