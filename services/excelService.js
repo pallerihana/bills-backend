@@ -1,5 +1,4 @@
 const ExcelJS = require('exceljs');
-const { sortEmployeeBills, sortCompanyBills } = require('../utils/billOrder');
 
 // ---------------------------------------------------------------
 // Colours and formats
@@ -54,6 +53,7 @@ const fmtText = (v) => {
 };
 
 const formatStatus = (s) => String(s || 'SUBMITTED').replace(/_/g, ' ').toUpperCase();
+const employeeNo = (e) => Number(e.billNo) || 0;
 const companyNo = (e) => Math.abs(Number(e.billNo) || 0);
 
 // ---------------------------------------------------------------
@@ -99,9 +99,9 @@ const redFont = { color: { argb: RED }, bold: true };
 // Builder
 // ---------------------------------------------------------------
 exports.buildExcel = async (project, expenses = [], names = {}, company = []) => {
-  // Sorted copies by BILL DATE (shared with the proof PDF, so both follow the same order).
-  const empList = sortEmployeeBills(expenses);
-  const coList = sortCompanyBills(company);
+  // Sorted copies, same order as the PDF report.
+  const empList = [...expenses].sort((a, b) => employeeNo(a) - employeeNo(b));
+  const coList = [...company].sort((a, b) => companyNo(a) - companyNo(b));
 
   const empTotal = r2(empList.reduce((s, e) => s + num(e.amount), 0));
   const coTotal = r2(coList.reduce((s, c) => s + num(c.amount), 0)); // each company bill counted once
